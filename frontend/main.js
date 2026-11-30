@@ -10,7 +10,7 @@ function doPasswordsMatch(password, confirmPassword) {
 
 function addToCart(currentCart, productId) {
     if (!productId) return currentCart;
-    const newCart = [...currentCart]; 
+    const newCart = [...currentCart];
     newCart.push(productId);
     return newCart;
 }
@@ -21,9 +21,8 @@ if (typeof module !== 'undefined' && module.exports) {
 
 // --- LOGIKA APLIKACJI (POŁĄCZENIE Z DOM) ---
 document.addEventListener("DOMContentLoaded", () => {
-    console.log("Plik main.js został poprawnie załadowany i podpięty!");
+    const API_BASE_URL = "http://127.0.0.1:5000/api";
 
-    // --- NOWA LOGIKA KOSZYKA (DELEGACJA ZDARZEŃ) ---
     document.addEventListener("click", (event) => {
         if (event.target.classList.contains("add-to-cart-btn")) {
             const productId = event.target.getAttribute("data-id");
@@ -37,73 +36,67 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // --- DYNAMICZNE ŁADOWANIE PRODUKTÓW Z API ---
     const productsList = document.getElementById("products-list");
-    
+
     if (productsList) {
         fetchProducts();
     }
 
     async function fetchProducts() {
         try {
-            const response = await fetch("http://127.0.0.1:5000/api/products");
-            
+            const response = await fetch(`${API_BASE_URL}/products`);
+
             if (!response.ok) {
                 throw new Error("Błąd sieci lub serwera");
             }
 
             const products = await response.json();
-            
+
             productsList.innerHTML = "";
 
             products.forEach(product => {
                 const productCard = document.createElement("div");
                 productCard.className = "product";
-                
+
                 productCard.innerHTML = `
                     <h2>${product.name}</h2>
                     <p>Cena: ${product.price.toFixed(2)} PLN</p>
                     <p>Dostępna ilość: ${product.stock_quantity} szt.</p>
                     <button class="order-btn add-to-cart-btn" data-id="${product.id}">Zamów</button>
                 `;
-                
+
                 productsList.appendChild(productCard);
             });
 
         } catch (error) {
-            console.error("Wystąpił problem z pobraniem produktów:", error);
             productsList.innerHTML = "<p style='color: red;'>Nie udało się załadować produktów. Upewnij się, że serwer backendowy jest włączony.</p>";
         }
     }
 
-    // --- DYNAMICZNY PANEL KLIENTA ---
     const profileContainer = document.getElementById("profile-container");
     const ordersList = document.getElementById("orders-list");
 
-    // Skrypt uruchomi się tylko wtedy, gdy na stronie istnieją odpowiednie kontenery (czyli w Panelu Klienta)
     if (profileContainer && ordersList) {
         loadCustomerPanel();
     }
 
     async function loadCustomerPanel() {
         try {
-            // 1. Pobieranie profilu użytkownika
-            const profileResponse = await fetch("http://127.0.0.1:5000/api/profile", {
+            const profileResponse = await fetch(`${API_BASE_URL}/profile`, {
                 method: 'GET',
-                credentials: 'include' // Wymagane, aby wysłać ciasteczko sesji do Flaska
+                credentials: 'include'
             });
 
             // Obsługa braku autoryzacji (błąd 401)
             if (profileResponse.status === 401) {
                 window.location.href = "logowanie.html";
-                return; // Przerywamy dalsze wykonywanie funkcji
+                return;
             }
 
             if (!profileResponse.ok) throw new Error("Błąd pobierania danych profilu");
 
             const profileData = await profileResponse.json();
 
-            // Wypełnianie HTML danymi klienta
             profileContainer.innerHTML = `
                 <p><strong>Imię:</strong> ${profileData.first_name}</p>
                 <p><strong>Nazwisko:</strong> ${profileData.last_name}</p>
@@ -111,8 +104,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <p><strong>Adres:</strong> ${profileData.address}</p>
             `;
 
-            // 2. Pobieranie historii zamówień
-            const ordersResponse = await fetch("http://127.0.0.1:5000/api/orders/history", {
+            const ordersResponse = await fetch(`${API_BASE_URL}/orders/history`, {
                 method: 'GET',
                 credentials: 'include'
             });
@@ -121,15 +113,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const ordersData = await ordersResponse.json();
 
-            // Czyszczenie napisu "Ładowanie historii..."
             ordersList.innerHTML = "";
 
             if (ordersData.length === 0) {
                 ordersList.innerHTML = `<tr><td colspan="4" style="text-align: center;">Nie masz jeszcze żadnych zamówień.</td></tr>`;
             } else {
-                // Generowanie wierszy tabeli dla każdego zamówienia
                 ordersData.forEach(order => {
-                    // Łączenie produktów w jeden tekst, np. "Miód Lipowy x2 <br> Koszulka x1"
                     const itemsString = order.items.map(item => `${item.product_name} x${item.quantity}`).join("<br>");
 
                     const tr = document.createElement("tr");
@@ -144,13 +133,11 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
         } catch (error) {
-            console.error("Wystąpił problem w panelu klienta:", error);
             profileContainer.innerHTML = "<p style='color: red;'>Wystąpił błąd podczas komunikacji z serwerem.</p>";
             ordersList.innerHTML = `<tr><td colspan="4" style="color: red; text-align: center;">Błąd ładowania zamówień.</td></tr>`;
         }
     }
 
-    // --- FUNKCJE POMOCNICZE WIZUALNE ---
     function showError(input, message) {
         input.style.border = "2px solid red";
         let errorMsg = input.nextElementSibling;
@@ -167,43 +154,83 @@ document.addEventListener("DOMContentLoaded", () => {
         errorMsg.innerText = message;
     }
 
+    function showFormMessage(form, message, isSuccess = false) {
+        let box = form.querySelector(".form-feedback");
+        if (!box) {
+            box = document.createElement("div");
+            box.className = "form-feedback";
+            box.style.marginTop = "10px";
+            box.style.fontSize = "14px";
+            box.style.fontWeight = "bold";
+            form.appendChild(box);
+        }
+        box.style.color = isSuccess ? "green" : "red";
+        box.innerText = message;
+    }
+
     function clearErrors(form) {
         form.querySelectorAll("input").forEach(input => {
             input.style.border = "1px solid #ccc";
         });
         form.querySelectorAll(".error-msg").forEach(msg => msg.remove());
+        const feedback = form.querySelector(".form-feedback");
+        if (feedback) feedback.remove();
     }
 
     // --- WALIDACJA LOGOWANIA ---
     const loginForm = document.getElementById("login-form");
     if (loginForm) {
-        loginForm.addEventListener("submit", (event) => {
+        loginForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
             clearErrors(loginForm);
             let isValid = true;
-            
-            const email = loginForm.querySelector("input[name='email']");
-            const password = loginForm.querySelector("input[name='password']");
-            
-            if (!isNotEmpty(email.value)) {
-                showError(email, "E-mail nie może być pusty.");
+
+            const emailInput = loginForm.querySelector("input[name='email']");
+            const passwordInput = loginForm.querySelector("input[name='password']");
+
+            if (!isNotEmpty(emailInput.value)) {
+                showError(emailInput, "E-mail nie może być pusty.");
                 isValid = false;
             }
-            if (!isNotEmpty(password.value)) {
-                showError(password, "Hasło nie może być puste.");
+            if (!isNotEmpty(passwordInput.value)) {
+                showError(passwordInput, "Hasło nie może być puste.");
                 isValid = false;
             }
-            
-            if (!isValid) event.preventDefault();
+
+            if (!isValid) return;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify({
+                        email: emailInput.value.trim(),
+                        password: passwordInput.value
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    showFormMessage(loginForm, data.error || "Nieprawidłowy e-mail lub hasło.", false);
+                    return;
+                }
+
+                window.location.href = encodeURI("Panel klienta.html");
+            } catch (error) {
+                showFormMessage(loginForm, "Wystąpił błąd podczas łączenia z serwerem.", false);
+            }
         });
     }
 
-    // --- WALIDACJA REJESTRACJI ---
     const registerForm = document.getElementById("register-form");
     if (registerForm) {
-        registerForm.addEventListener("submit", (event) => {
+        registerForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
             clearErrors(registerForm);
             let isValid = true;
-            
+
             const inputs = registerForm.querySelectorAll("input");
             inputs.forEach(input => {
                 if (!isNotEmpty(input.value)) {
@@ -211,16 +238,48 @@ document.addEventListener("DOMContentLoaded", () => {
                     isValid = false;
                 }
             });
-            
+
             const password = document.getElementById("reg-password");
             const confirmPassword = document.getElementById("reg-confirm-password");
-            
-            if (isNotEmpty(confirmPassword.value) && !doPasswordsMatch(password.value, confirmPassword.value)) {
+
+            if (password && confirmPassword && isNotEmpty(confirmPassword.value) && !doPasswordsMatch(password.value, confirmPassword.value)) {
                 showError(confirmPassword, "Podane hasła nie są identyczne.");
                 isValid = false;
             }
-            
-            if (!isValid) event.preventDefault();
+
+            if (!isValid) return;
+
+            const email = registerForm.querySelector("input[name='email']");
+            const firstName = registerForm.querySelector("input[name='first_name']");
+            const lastName = registerForm.querySelector("input[name='last_name']");
+            const address = registerForm.querySelector("input[name='address']");
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/register`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify({
+                        email: email ? email.value.trim() : "",
+                        password: password ? password.value : "",
+                        first_name: firstName ? firstName.value.trim() : "",
+                        last_name: lastName ? lastName.value.trim() : "",
+                        address: address ? address.value.trim() : ""
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    showFormMessage(registerForm, data.error || "Błąd rejestracji.", false);
+                    return;
+                }
+
+                registerForm.reset();
+                showFormMessage(registerForm, data.message || "Rejestracja przebiegła pomyślnie.", true);
+            } catch (error) {
+                showFormMessage(registerForm, "Nie udało się połączyć z serwerem.", false);
+            }
         });
     }
 });
