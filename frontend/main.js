@@ -1,5 +1,3 @@
-// --- CZYSTE FUNKCJE (DO TESTOWANIA) ---
-
 function isNotEmpty(value) {
     return value.trim() !== "";
 }
@@ -19,7 +17,6 @@ if (typeof module !== 'undefined' && module.exports) {
     module.exports = { isNotEmpty, doPasswordsMatch, addToCart };
 }
 
-// --- LOGIKA APLIKACJI (POŁĄCZENIE Z DOM) ---
 document.addEventListener("DOMContentLoaded", () => {
     const API_BASE_URL = "http://127.0.0.1:5000/api";
 
@@ -73,6 +70,126 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    const cartItemsContainer = document.getElementById("cart-items");
+    const cartTotalElement = document.getElementById("cart-total");
+    const checkoutBtn = document.getElementById("checkout-btn");
+    const checkoutMessage = document.getElementById("checkout-message");
+
+    if (cartItemsContainer && cartTotalElement) {
+        let productsCatalog = [];
+
+        async function initCart() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/products`);
+                if (!response.ok) {
+                    throw new Error("Błąd pobierania listy produktów");
+                }
+                productsCatalog = await response.json();
+                renderCart();
+            } catch (error) {
+                cartItemsContainer.innerHTML = `<tr><td colspan="5" style="color: red; text-align: center;">Nie udało się załadować danych produktów z serwera.</td></tr>`;
+                cartTotalElement.textContent = "0.00";
+            }
+        }
+
+        function renderCart() {
+            const rawCart = JSON.parse(localStorage.getItem("honeyShopCart")) || [];
+
+            if (rawCart.length === 0) {
+                cartItemsContainer.innerHTML = `<tr><td colspan="5" style="text-align: center;">Twój koszyk jest pusty.</td></tr>`;
+                cartTotalElement.textContent = "0.00";
+                return;
+            }
+
+            const counts = {};
+            rawCart.forEach(id => {
+                const key = String(id);
+                counts[key] = (counts[key] || 0) + 1;
+            });
+
+            cartItemsContainer.innerHTML = "";
+            let totalSum = 0;
+
+            Object.entries(counts).forEach(([id, quantity]) => {
+                const product = productsCatalog.find(p => String(p.id) === id);
+                if (!product) return;
+
+                const itemTotal = product.price * quantity;
+                totalSum += itemTotal;
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${product.name}</td>
+                    <td>${product.price.toFixed(2)} PLN</td>
+                    <td>${quantity}</td>
+                    <td>${itemTotal.toFixed(2)} PLN</td>
+                    <td><button class="remove-btn" data-id="${product.id}">Usuń</button></td>
+                `;
+                cartItemsContainer.appendChild(tr);
+            });
+
+            cartTotalElement.textContent = totalSum.toFixed(2);
+        }
+
+        cartItemsContainer.addEventListener("click", (event) => {
+            if (event.target.classList.contains("remove-btn")) {
+                const idToRemove = String(event.target.getAttribute("data-id"));
+                const currentCart = JSON.parse(localStorage.getItem("honeyShopCart")) || [];
+                const updatedCart = currentCart.filter(id => String(id) !== idToRemove);
+                localStorage.setItem("honeyShopCart", JSON.stringify(updatedCart));
+                renderCart();
+            }
+        });
+
+        if (checkoutBtn) {
+            checkoutBtn.addEventListener("click", async () => {
+                const currentCart = JSON.parse(localStorage.getItem("honeyShopCart")) || [];
+                checkoutMessage.textContent = "";
+
+                if (currentCart.length === 0) {
+                    checkoutMessage.style.color = "red";
+                    checkoutMessage.textContent = "Koszyk jest pusty. Dodaj produkty przed złożeniem zamówienia.";
+                    return;
+                }
+
+                const productIds = currentCart.map(id => Number(id));
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/orders`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "include",
+                        body: JSON.stringify({ product_ids: productIds })
+                    });
+
+                    const data = await response.json();
+
+                    if (response.status === 401) {
+                        alert("Musisz być zalogowany, aby złożyć zamówienie.");
+                        window.location.href = "logowanie.html";
+                        return;
+                    }
+
+                    if (!response.ok) {
+                        checkoutMessage.style.color = "red";
+                        checkoutMessage.textContent = data.error || "Nie udało się złożyć zamówienia.";
+                        return;
+                    }
+
+                    localStorage.removeItem("honeyShopCart");
+                    renderCart();
+                    checkoutMessage.style.color = "green";
+                    checkoutMessage.textContent = `${data.message} (Nr zamówienia: #${data.order_id})`;
+                } catch (error) {
+                    checkoutMessage.style.color = "red";
+                    checkoutMessage.textContent = "Wystąpił błąd podczas łączenia z serwerem.";
+                }
+            });
+        }
+
+        initCart();
+    }
+
     const profileContainer = document.getElementById("profile-container");
     const ordersList = document.getElementById("orders-list");
 
@@ -87,7 +204,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 credentials: 'include'
             });
 
-            // Obsługa braku autoryzacji (błąd 401)
             if (profileResponse.status === 401) {
                 window.location.href = "logowanie.html";
                 return;
@@ -177,7 +293,6 @@ document.addEventListener("DOMContentLoaded", () => {
         if (feedback) feedback.remove();
     }
 
-    // --- WALIDACJA LOGOWANIA ---
     const loginForm = document.getElementById("login-form");
     if (loginForm) {
         loginForm.addEventListener("submit", async (event) => {

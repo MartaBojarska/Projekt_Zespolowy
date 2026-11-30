@@ -31,32 +31,22 @@
                         <th>Usuń</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="cart-items">
                     <tr>
-                        <td>Miód Lipowy</td>
-                        <td>25.99 PLN</td>
-                        <td>2</td>
-                        <td>51.98 PLN</td>
-                        <td><button class="remove-btn">Usuń</button></td>
-                    </tr>
-                    <tr>
-                        <td>Miód Akacjowy</td>
-                        <td>29.99 PLN</td>
-                        <td>1</td>
-                        <td>29.99 PLN</td>
-                        <td><button class="remove-btn">Usuń</button></td>
+                        <td colspan="5" style="text-align: center;">Ładowanie koszyka...</td>
                     </tr>
                 </tbody>
             </table>
         </div>
 
         <div class="summary">
-            Łączna kwota: 81.97 PLN
+            Łączna kwota: <span id="cart-total">0.00</span> PLN
         </div>
 
         <div class="summary">
-            <button class="checkout-btn">Przejdź do płatności</button>
+            <button id="checkout-btn" class="checkout-btn">Przejdź do płatności</button>
         </div>
+        <div id="checkout-message" class="summary"></div>
     </div>
     <script src="main.js"></script>
 </body>
