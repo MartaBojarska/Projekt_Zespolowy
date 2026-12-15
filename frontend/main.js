@@ -20,6 +20,25 @@ if (typeof module !== 'undefined' && module.exports) {
 document.addEventListener("DOMContentLoaded", () => {
     const API_BASE_URL = "http://127.0.0.1:5000/api";
 
+    function normalizeImagePath(imageUrl) {
+        if (!imageUrl) {
+            return "./images/HoneyShopLogo.png";
+        }
+        const trimmed = imageUrl.trim();
+        if (
+            trimmed.startsWith("http://") ||
+            trimmed.startsWith("https://") ||
+            trimmed.startsWith("./") ||
+            trimmed.startsWith("/")
+        ) {
+            return trimmed;
+        }
+        if (trimmed.startsWith("images/")) {
+            return `./${trimmed}`;
+        }
+        return `./images/${trimmed}`;
+    }
+
     document.addEventListener("click", (event) => {
         if (event.target.classList.contains("add-to-cart-btn")) {
             const productId = event.target.getAttribute("data-id");
@@ -52,19 +71,24 @@ document.addEventListener("DOMContentLoaded", () => {
             productsList.innerHTML = "";
 
             products.forEach(product => {
-                const productCard = document.createElement("div");
-                productCard.className = "product";
+                    const productCard = document.createElement("div");
+                    productCard.className = "product";
+                    const imageSrc = normalizeImagePath(product.image_url);
 
-                productCard.innerHTML = `
-                    <h2><a href="produkt.html?id=${product.id}">${product.name}</a></h2>
-                    <p>Cena: ${product.price.toFixed(2)} PLN</p>
-                    <p>Dostępna ilość: ${product.stock_quantity} szt.</p>
-                    <a href="produkt.html?id=${product.id}" class="details-link">Zobacz szczegóły</a>
-                    <button class="order-btn add-to-cart-btn" data-id="${product.id}">Zamów</button>
-                `;
+                    productCard.innerHTML = `
+                        <a href="produkt.html?id=${product.id}" class="product-img-link">
+                            <img src="${imageSrc}" alt="${product.name}" onerror="this.onerror=null;this.src='./images/HoneyShopLogo.png';">
+                        </a>
+                        <div class="product-info">
+                            <h2><a href="produkt.html?id=${product.id}">${product.name}</a></h2>
+                            <p>Cena: ${product.price.toFixed(2)} PLN</p>
+                            <p>Dostępna ilość: ${product.stock_quantity} szt.</p>
+                            <button class="order-btn add-to-cart-btn" data-id="${product.id}">Zamów</button>
+                        </div>
+                    `;
 
-                productsList.appendChild(productCard);
-            });
+                    productsList.appendChild(productCard);
+                });
 
         } catch (error) {
             productsList.innerHTML = "<p style='color: red;'>Nie udało się załadować produktów. Upewnij się, że serwer backendowy jest włączony.</p>";
@@ -149,9 +173,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 ? `${product.price} zł`
                 : `${product.price.toFixed(2)} zł`;
 
+            const mainImageSrc = normalizeImagePath(product.image_url);
+
             productDetailContainer.innerHTML = `
                 <div class="product-image">
-                    <img id="product-main-image" src="${product.image_url}" alt="${product.name}">
+                    <img id="product-main-image" src="${mainImageSrc}" alt="${product.name}" onerror="this.onerror=null;this.src='./images/HoneyShopLogo.png';">
                 </div>
                 <div class="product-details">
                     <h1>${product.name}</h1>
