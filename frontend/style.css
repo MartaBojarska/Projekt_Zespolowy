@@ -316,6 +316,42 @@ header {
     color: #e67e22;
 }
 
+.qty-btn {
+    background-color: #ff9900;
+    color: white;
+    border: none;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-weight: bold;
+    border-radius: 3px;
+}
+
+.qty-btn:hover:not(:disabled) {
+    background-color: #cc7700;
+}
+
+.qty-btn:disabled {
+    background-color: #ccc;
+    cursor: not-allowed;
+}
+
+.qty-value {
+    display: inline-block;
+    min-width: 24px;
+    text-align: center;
+    font-weight: bold;
+}
+
+.product h2 a {
+    text-decoration: none;
+    color: #2c2c2c;
+    transition: color 0.2s;
+}
+
+.product h2 a:hover {
+    color: #e67e22;
+}
+
 /* W widoku mobilnym w style.css dopisz to pod header h1 { ... } */
 @media screen and (max-width: 768px) {
     header {

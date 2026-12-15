@@ -20,6 +20,50 @@ if (typeof module !== 'undefined' && module.exports) {
 document.addEventListener("DOMContentLoaded", () => {
     const API_BASE_URL = "http://127.0.0.1:5000/api";
 
+    // --- DYNAMICZNA NAWIGACJA I WYLOGOWANIE ---
+    async function updateNavigation() {
+        const mainNav = document.querySelector(".main-nav");
+        if (!mainNav) return;
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/profile`, {
+                method: "GET",
+                credentials: "include"
+            });
+
+            if (response.ok) {
+                // Użytkownik jest zalogowany – pokazujemy Panel klienta i Wyloguj się
+                mainNav.innerHTML = `
+                    <a href="Strona glowna.html">Sklep</a>
+                    <a href="Koszyk.html">Koszyk</a>
+                    <a href="Panel klienta.html">Panel klienta</a>
+                    <a href="#" id="logout-btn">Wyloguj się</a>
+                `;
+
+                const logoutBtn = document.getElementById("logout-btn");
+                if (logoutBtn) {
+                    logoutBtn.addEventListener("click", async (event) => {
+                        event.preventDefault();
+                        try {
+                            await fetch(`${API_BASE_URL}/logout`, {
+                                method: "POST",
+                                credentials: "include"
+                            });
+                        } catch (error) {
+                            console.error("Błąd podczas wylogowywania:", error);
+                        } finally {
+                            window.location.href = "logowanie.html";
+                        }
+                    });
+                }
+            }
+        } catch (error) {
+            // Jeśli serwer nie odpowiada lub użytkownik nie jest zalogowany, zostawiamy domyślne menu
+        }
+    }
+
+    updateNavigation();
+
     function normalizeImagePath(imageUrl) {
         if (!imageUrl) {
             return "./images/HoneyShopLogo.png";
@@ -264,7 +308,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 tr.innerHTML = `
                     <td>${product.name}</td>
                     <td>${product.price.toFixed(2)} PLN</td>
-                    <td>${quantity}</td>
+                    <td>
+                        <button class="qty-btn qty-decrease" data-id="${product.id}" ${quantity <= 1 ? "disabled" : ""}>-</button>
+                        <span class="qty-value">${quantity}</span>
+                        <button class="qty-btn qty-increase" data-id="${product.id}">+</button>
+                    </td>
                     <td>${itemTotal.toFixed(2)} PLN</td>
                     <td><button class="remove-btn" data-id="${product.id}">Usuń</button></td>
                 `;
@@ -275,12 +323,35 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         cartItemsContainer.addEventListener("click", (event) => {
-            if (event.target.classList.contains("remove-btn")) {
-                const idToRemove = String(event.target.getAttribute("data-id"));
+            const target = event.target;
+            const productId = String(target.getAttribute("data-id"));
+
+            if (target.classList.contains("remove-btn")) {
                 const currentCart = JSON.parse(localStorage.getItem("honeyShopCart")) || [];
-                const updatedCart = currentCart.filter(id => String(id) !== idToRemove);
+                const updatedCart = currentCart.filter(id => String(id) !== productId);
                 localStorage.setItem("honeyShopCart", JSON.stringify(updatedCart));
                 renderCart();
+            }
+
+            if (target.classList.contains("qty-increase")) {
+                const currentCart = JSON.parse(localStorage.getItem("honeyShopCart")) || [];
+                currentCart.push(productId);
+                localStorage.setItem("honeyShopCart", JSON.stringify(currentCart));
+                renderCart();
+            }
+
+            if (target.classList.contains("qty-decrease")) {
+                const currentCart = JSON.parse(localStorage.getItem("honeyShopCart")) || [];
+                const countOfProduct = currentCart.filter(id => String(id) === productId).length;
+
+                if (countOfProduct > 1) {
+                    const indexToRemove = currentCart.findIndex(id => String(id) === productId);
+                    if (indexToRemove !== -1) {
+                        currentCart.splice(indexToRemove, 1);
+                        localStorage.setItem("honeyShopCart", JSON.stringify(currentCart));
+                        renderCart();
+                    }
+                }
             }
         });
 
