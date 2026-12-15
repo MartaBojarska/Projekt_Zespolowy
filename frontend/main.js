@@ -56,9 +56,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 productCard.className = "product";
 
                 productCard.innerHTML = `
-                    <h2>${product.name}</h2>
+                    <h2><a href="produkt.html?id=${product.id}">${product.name}</a></h2>
                     <p>Cena: ${product.price.toFixed(2)} PLN</p>
                     <p>Dostępna ilość: ${product.stock_quantity} szt.</p>
+                    <a href="produkt.html?id=${product.id}" class="details-link">Zobacz szczegóły</a>
                     <button class="order-btn add-to-cart-btn" data-id="${product.id}">Zamów</button>
                 `;
 
@@ -67,6 +68,122 @@ document.addEventListener("DOMContentLoaded", () => {
 
         } catch (error) {
             productsList.innerHTML = "<p style='color: red;'>Nie udało się załadować produktów. Upewnij się, że serwer backendowy jest włączony.</p>";
+        }
+    }
+
+    const productDetailContainer = document.getElementById("product-detail");
+
+    if (productDetailContainer) {
+        fetchProductDetail();
+    }
+
+    function getProductDescription(product) {
+        const lowerName = product.name.toLowerCase();
+
+        if (lowerName.includes("koszulka")) {
+            return "<p>Stylowa koszulka z logiem naszej firmy. Teraz i Ty możesz zostać naszym fanem. Wybierz swój ulubiony kolor!</p>";
+        }
+
+        if (lowerName.includes("40ml")) {
+            return `
+                <p>Odkryj wyjątkowy smak i aromat naturalnego miodu zamkniętego w eleganckim słoiczku o pojemności 40ml. To doskonały wybór dla miłośników zdrowych, naturalnych produktów.</p>
+                <p>Doskonale sprawdzi się jako dodatek do herbaty, deserów, śniadań czy kosmetyków pielęgnacyjnych. Mały słoiczek - wielkie właściwości!</p>
+                <p>Produkt zawiera miód.</p>
+            `;
+        }
+
+        if (lowerName.includes("100ml")) {
+            return `
+                <p>Odkryj wyjątkowy smak i aromat naturalnego miodu zamkniętego w eleganckim słoiczku o pojemności 100ml. To doskonały wybór dla miłośników zdrowych, naturalnych produktów.</p>
+                <p>Doskonale sprawdzi się jako dodatek do herbaty, deserów, śniadań czy kosmetyków pielęgnacyjnych. Duży słoik - ogromne właściwości!</p>
+                <p>Produkt zawiera miód.</p>
+            `;
+        }
+
+        return `
+            <p>Naturalny produkt z oferty HoneyShop. Dostępna ilość w magazynie: ${product.stock_quantity} szt.</p>
+        `;
+    }
+
+    function renderColorOptions(product) {
+        const lowerName = product.name.toLowerCase();
+        if (!lowerName.includes("koszulka")) {
+            return "";
+        }
+
+        const isBlack = lowerName.includes("czarna");
+
+        return `
+            <div class="color-options">
+                <img src="./images/tshirt_white.png" alt="Biała" class="${!isBlack ? "active" : ""}" data-color="white" data-img="./images/tshirt_white.png">
+                <img src="./images/tshirt_black.png" alt="Czarna" class="${isBlack ? "active" : ""}" data-color="black" data-img="./images/tshirt_black.png">
+            </div>
+        `;
+    }
+
+    async function fetchProductDetail() {
+        const params = new URLSearchParams(window.location.search);
+        const productId = params.get("id");
+
+        if (!productId || !/^\d+$/.test(productId)) {
+            productDetailContainer.innerHTML = "<p style='color: red;'>Nieprawidłowy identyfikator produktu.</p>";
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/products/${productId}`);
+
+            if (response.status === 404) {
+                productDetailContainer.innerHTML = "<p style='color: red;'>Produkt o podanym ID nie został znaleziony.</p>";
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error("Błąd pobierania szczegółów produktu");
+            }
+
+            const product = await response.json();
+            document.title = `${product.name} - HoneyShop`;
+
+            const formattedPrice = Number.isInteger(product.price)
+                ? `${product.price} zł`
+                : `${product.price.toFixed(2)} zł`;
+
+            productDetailContainer.innerHTML = `
+                <div class="product-image">
+                    <img id="product-main-image" src="${product.image_url}" alt="${product.name}">
+                </div>
+                <div class="product-details">
+                    <h1>${product.name}</h1>
+                    ${getProductDescription(product)}
+                    ${renderColorOptions(product)}
+                    <div class="price">${formattedPrice}</div>
+                    <button class="btn add-to-cart-btn" data-id="${product.id}" ${product.stock_quantity <= 0 ? "disabled" : ""}>
+                        ${product.stock_quantity > 0 ? "Dodaj do koszyka" : "Brak w magazynie"}
+                    </button>
+                </div>
+            `;
+
+            const colorOptions = productDetailContainer.querySelectorAll(".color-options img");
+            const mainImage = document.getElementById("product-main-image");
+
+            colorOptions.forEach(option => {
+                option.addEventListener("click", () => {
+                    const targetSrc = option.getAttribute("data-img");
+                    if (!mainImage || !targetSrc) return;
+
+                    mainImage.style.opacity = 0;
+                    setTimeout(() => {
+                        mainImage.src = targetSrc;
+                        mainImage.style.opacity = 1;
+                    }, 300);
+
+                    colorOptions.forEach(img => img.classList.remove("active"));
+                    option.classList.add("active");
+                });
+            });
+        } catch (error) {
+            productDetailContainer.innerHTML = "<p style='color: red;'>Nie udało się załadować szczegółów produktu. Spróbuj ponownie później.</p>";
         }
     }
 
